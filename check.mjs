@@ -19,7 +19,32 @@ for(const s of scenes){
 }
 assert.deepEqual(new Set(fs.readdirSync('images')),files)
 assert.equal(routes.size,33)
-for(const f of ['index.html','style.css','board.js','scenes.json','README.md']){
- assert(!/#[k]ey=[0-9a-f]{32}|[0-9a-f]{64}|\/Users\/|BEGIN PRIVATE KEY|access_token=/i.test(fs.readFileSync(f,'utf8')),f)
+for(const f of ['index.html','style.css','board.js','invite.js','scenes.json','README.md']){
+ assert(!/[?&]invite=[0-9a-f]{32}|#[k]ey=[0-9a-f]{32}|[0-9a-f]{64}|\/Users\/|BEGIN PRIVATE KEY|access_token=/i.test(fs.readFileSync(f,'utf8')),f)
 }
 console.log(routes.size+' pages, '+files.size+' distinct screenshots')
+
+const {invitation,openLink}=await import('./invite.js')
+const host='https://example.org/board/'
+const code='a'.repeat(32),legacy='c'.repeat(64)
+assert.equal(invitation(new URL(host)),null)
+assert.equal(invitation(new URL(host+'#key='+legacy+'?from=chat')),legacy)
+assert.equal(invitation(new URL(host+'?invite='+code+'&from=chat#wechat_redirect')),'invite-'+code)
+assert.equal(invitation(new URL(host+'?invite='+legacy)),'')
+const values=new Map()
+globalThis.sessionStorage={getItem:k=>values.get(k),setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k)}
+globalThis.history={replaceState:(_,__,path)=>{globalThis.location=new URL(path,host)}}
+globalThis.location=new URL(host+'#key='+legacy)
+assert.equal(openLink(),legacy)
+globalThis.location=new URL(host+'?scene=login&invite='+code)
+assert.equal(openLink(),'invite-'+code)
+assert.equal(location.href,host+'?scene=login')
+assert.equal(openLink(),'invite-'+code)
+globalThis.location=new URL(host+'?invite=bad')
+assert.equal(openLink(),'')
+assert.equal(openLink(),'')
+Object.defineProperty(globalThis,'sessionStorage',{get(){throw new Error('unavailable')}})
+globalThis.location=new URL(host+'?invite='+code)
+assert.equal(openLink(),'invite-'+code)
+assert.equal(openLink(),'')
+console.log('Invitation, legacy link, role switching, invalid credentials and blocked storage passed')

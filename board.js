@@ -1,3 +1,4 @@
+import {invitation,openLink,remember} from './invite.js'
 const $=id=>document.getElementById(id)
 const esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'","&#39;")
 const symbols={
@@ -21,10 +22,11 @@ const ib=(name,act,label,disabled)=>btn(icon(name),act,label,'icon',disabled)
 const labels={owner:'负责人',designer:'设计师',agent:'AI',pending:'待决定',accepted:'已采纳',later:'暂缓',rejected:'未采纳',review:'待复验',done:'已通过',accept:'采纳',reject:'不采纳',reply:'回复',approve:'复验通过',return:'继续调整',reopen:'重新打开',submit:'提交复验'}
 const num=n=>'D'+String(n).padStart(3,'0'),status=s=>'<span class="status '+s+'">'+labels[s]+'</span>'
 const base='https://pickraft-review.halegazelle128.chatgpt.site/v1/'
-const hash=new URLSearchParams(location.hash.slice(1)),session='pickraft-review-link'
-let key=hash.get('key')||sessionStorage.getItem(session)||''
-const requested=hash.get('scene')
-if(hash.has('key'))history.replaceState(null,'',location.pathname+location.search)
+const requested=new URLSearchParams(location.hash.slice(1)).get('scene')
+let key=openLink()
+window.addEventListener('hashchange',()=>{
+ if(invitation(new URL(location.href))!==null)location.reload()
+})
 let current=requested,tab='pages',filter='',focus=null,scale=1,busy=false,model=[],version='',board={issues:[],history:[],checks:[],extra:[]},toastTimer,sequence=0
 let results=[],invalid=false
 const collapsed=new Set(),drafts=new Map(),pictures=new Map()
@@ -44,7 +46,7 @@ function toast(text){
 }
 async function api(path,body,secret=key){
  const form=body instanceof FormData
- const r=await fetch(base+path,{method:body?'POST':'GET',headers:{Authorization:'Bearer '+secret,...(body&&!form?{'Content-Type':'application/json'}:{})},body:!body?undefined:form?body:JSON.stringify(body),cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(15000)})
+ const r=await fetch(base+path,{method:body?'POST':'GET',headers:{Authorization:'Bearer '+secret,...(body&&!form?{'Content-Type':'application/json'}:{})},body:!body?undefined:form?body:JSON.stringify(body),cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',signal:globalThis.AbortSignal?.timeout?.(15000)})
  if(!r.ok){const message=(await r.json().catch(()=>null))?.error||'服务暂时不可用';throw Object.assign(new Error(message),{status:r.status})}
  return path.startsWith('files/')?r.blob():r.json()
 }
@@ -72,18 +74,23 @@ function view(mode){
 async function refresh(silent=false){
  if(!key)return
  const count=++sequence
+ if(!board.role&&invalid){invalid=false;render()}
  try{
   const response=await api('board')
   if(count!==sequence)return
   if(silent&&($('modal').open||document.activeElement?.matches('input,textarea')||(!invalid&&JSON.stringify(board)===JSON.stringify(response))))return
-  invalid=false;board=response;sessionStorage.setItem(session,key)
-  if(!selected())current=model[0]?.id
+  invalid=false;board=response;remember(key)
+  if($('modal').open&&$('join'))$('modal').close()
+  if(model.length&&!selected())current=model[0].id
   render()
  }catch(e){
   if(count!==sequence)return
-  if(e.status===401){sessionStorage.removeItem(session);key='';board={issues:[],history:[],checks:[],extra:[]};render()}
-  invalid=true;if(!silent)toast(e.status?e.message:'同步失败，请检查网络后刷新')
-  tabs()
+  invalid=true
+  if(e.status===401){
+   remember('');key='';board={issues:[],history:[],checks:[],extra:[]};tab='pages';filter='';focus=null
+  }
+  if(!board.role)render()
+  if(!silent)toast(e.status?e.message:'协作服务暂时无法连接，请重试')
  }
 }
 async function write(data,after,path='change'){
@@ -104,7 +111,8 @@ async function write(data,after,path='change'){
 }
 function tabs(){
  $('tabs').innerHTML=btn(icon('panels')+'场景走查','pages','',''+(tab==='pages'?'active':''))+(board.role?btn(icon('chat')+'全部建议 '+board.issues.length,'issues','',tab==='issues'?'active':''):'')
- $('login').innerHTML=icon('user',17)+(board.role?labels[board.role]:invalid&&key?'重新连接':'协作登录')
+ $('login').disabled=!!key&&!board.role&&!invalid
+ $('login').innerHTML=icon('user',17)+(board.role?labels[board.role]:key?(invalid?'重新连接':'正在加入…'):'协作登录')
  $('extra').hidden=!board.role
  $('stats').innerHTML='<div class="flex spread"><h2>小程序场景</h2><span class="version">v'+esc(version)+'</span></div><p>'+new Set(model.map(i=>i.route)).size+' 个页面 · '+all().length+' 个场景'+(board.role?' · 已核对 '+all().filter(i=>finished(i.id)).length:'')+'</p>'+(board.role?'<div class="meter"><i style="width:'+100*all().filter(i=>finished(i.id)).length/all().length+'%"></i></div>':'')
 }
@@ -209,6 +217,10 @@ function issueView(i){
 function thread(){
  const s=selected(),items=issues(current),d=draft(),ok=checked(current)
  const heading='<h1>'+esc(s.title)+' · '+esc(description(s))+'</h1><div class="meta">'+(s.theme==='dark'?icon('moon',15)+'深色 · ':'')+esc(s.mode)+(s.extra?'':' · '+s.w+' × '+s.h)+'</div>'+(s.note?'<p class="note">'+esc(s.note)+'</p>':'')
+ if(key&&!board.role){
+  $('thread').innerHTML=heading+'<div class="section" role="status"><h2>'+(invalid?'暂时无法连接协作服务':'正在加入协作…')+'</h2>'+(invalid?'<p class="note">请检查网络后重试，无需重新输入链接。</p>'+btn('重新连接','access','','primary'):'')+'</div>'
+  return
+ }
  if(!board.role){
   $('thread').innerHTML=heading+'<div class="section"><h2>设计建议</h2><div class="notice">'+icon('pin',21)+'<h3>在截图上标注问题</h3><p>使用专属协作链接进入后，点击截图定位，写下遇到的问题和期望效果。</p>'+btn('进入协作','access','','primary')+'</div></div><div class="section"><h3>本轮走查</h3><p class="note">逐页查看常规流程、弹窗和异常状态。下方缩略图可以切换同一页面的不同状态。</p><p class="note">截图来自微信开发者工具，使用隔离的测试数据。系统权限、分享和手势请在真机复核。</p></div>'
   return
@@ -270,17 +282,20 @@ function compare(id,revision){
  modal(num(id)+' · 修改对比','<p class="sub">'+esc(item.note)+'</p><div class="pair"><div>改前<img '+image(selected())+' alt="改前截图"></div><div>改后<img data-src="'+esc(item.image)+'" alt="改后截图"></div></div>','compare')
 }
 function access(){
+ if(key&&!board.role){if(invalid)refresh();return}
  if(board.role){
   modal('当前身份 · '+labels[board.role],'<p>协作链接相当于访问凭证，请勿公开。退出会清除当前标签页的登录状态和未提交草稿。</p><p>'+btn('退出协作','logout','','outline')+'</p>');return
  }
  modal('进入协作','<p class="sub">粘贴负责人提供的完整专属链接。公开访客可以浏览截图，协作成员可以标注和查看反馈。</p><form id="join"><input class="field" id="pass" type="password" required autocomplete="off" aria-label="专属链接" placeholder="专属链接"><button class="primary">进入工作台</button></form>')
  $('join').onsubmit=async e=>{
   e.preventDefault()
-  const input=$('pass').value.trim(),token=input.match(/(?:^|[#&]key=)([0-9a-f]{64})(?:&|$)/)?.[1]
+  const input=$('pass').value.trim()
+  let token
+  try{token=/^[0-9a-f]{64}$/.test(input)?input:invitation(new URL(input))}catch{}
   if(!token){$('error').textContent='链接格式不正确';return}
   try{
    const res=await api('board',null,token)
-   key=token;sessionStorage.setItem(session,key);board=res;sequence++;invalid=false;$('modal').close();render()
+   key=token;remember(key);board=res;sequence++;invalid=false;$('modal').close();render()
   }catch(e){$('error').textContent=e.status?e.message:'暂时无法连接，请稍后重试'}
  }
 }
@@ -321,7 +336,7 @@ document.addEventListener('click',e=>{
   case 'action':decision(byId(id),a);break
   case 'compare':compare(+id,+a);break
   case 'access':access();break
-  case 'logout':sessionStorage.removeItem(session);location.replace(location.pathname+'?scene='+encodeURIComponent(current));break
+  case 'logout':remember('');location.replace(location.pathname+'?scene='+encodeURIComponent(current));break
   case 'close':$('modal').close()
  }
 })
@@ -330,13 +345,16 @@ document.addEventListener('keydown',e=>{
  if(e.key==='Escape')closeMenu()
  if(e.key==='ArrowRight'||e.key==='ArrowLeft')navigate(e.key==='ArrowRight'?1:-1)
 })
+window.addEventListener('online',()=>{if(key&&invalid)refresh()})
 window.addEventListener('beforeunload',e=>{if([...drafts.values()].some(d=>d.text?.trim())){e.preventDefault();e.returnValue=''}})
 new ResizeObserver(resize).observe($('stage'))
 async function init(){
+ const auth=key?refresh():null
  const r=await fetch('./scenes.json',{cache:'no-cache'})
  const data=await r.json();version=data.version;model=data.scenes
  current=current||new URLSearchParams(location.search).get('scene')||'discover'
- render();if(key)await refresh()
+ render();await auth
+ if(key&&!board.role&&invalid)setTimeout(()=>{if(key&&!board.role&&invalid)refresh()},1200)
  setInterval(()=>{if(key&&!busy&&!document.hidden&&!$('modal').open&&!document.activeElement?.matches('textarea,input'))refresh(true)},20000)
 }
 init().catch(()=>{$('tree').innerHTML='<p class="blank">场景加载失败，请刷新页面。</p>'})
