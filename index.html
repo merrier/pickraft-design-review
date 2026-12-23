@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' blob:; connect-src 'self' https://pickraft-review.halegazelle128.chatgpt.site http://127.0.0.1:8648; object-src 'none'; base-uri 'none'; style-src 'self' 'unsafe-inline'; form-action 'none'">
+<title>拾作 · 设计走查</title>
+<link rel="icon" href="./logo.png">
+<link rel="stylesheet" href="./style.css">
+<script type="module" src="./board.js"></script>
+</head>
+<body>
+<header>
+  <div class="brand"><img src="./logo.png" alt=""><strong>拾作</strong><span></span>设计走查</div>
+  <nav id="tabs" aria-label="工作区"></nav>
+  <div class="actions"><button id="extra" hidden>补充截图</button><button id="guide" aria-label="使用说明" title="使用说明"></button><button id="login">协作登录</button></div>
+</header>
+<main>
+  <aside id="sidebar">
+    <div id="stats"></div>
+    <label class="search"><span id="lens"></span><input type="search" aria-label="搜索页面或场景" placeholder="搜索页面或场景" id="search" autocomplete="off"></label>
+    <div id="filters"></div><div id="tree"></div>
+  </aside>
+  <section class="workspace">
+    <div class="toolbar"><button id="menu" aria-label="场景目录"></button><div id="crumb"></div><div class="tools" id="zoom"></div></div>
+    <div id="stage"><div id="canvas"></div></div>
+    <div id="strip"></div>
+  </section>
+  <aside id="thread"></aside>
+</main>
+<div id="backdrop" hidden></div>
+<dialog id="modal"></dialog>
+<div id="toast" role="status" hidden></div>
+</body>
+</html>
