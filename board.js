@@ -20,7 +20,7 @@ const btn=(name,act,label,cls='',disabled=false)=>'<button type="button" class="
 const ib=(name,act,label,disabled)=>btn(icon(name),act,label,'icon',disabled)
 const labels={owner:'负责人',designer:'设计师',agent:'AI',pending:'待决定',accepted:'已采纳',later:'暂缓',rejected:'未采纳',review:'待复验',done:'已通过',accept:'采纳',reject:'不采纳',reply:'回复',approve:'复验通过',return:'继续调整',reopen:'重新打开',submit:'提交复验'}
 const num=n=>'D'+String(n).padStart(3,'0'),status=s=>'<span class="status '+s+'">'+labels[s]+'</span>'
-const base=location.hostname==='127.0.0.1'?'http://127.0.0.1:8648/v1/':'https://pickraft-review.halegazelle128.chatgpt.site/v1/'
+const base='https://pickraft-review.halegazelle128.chatgpt.site/v1/'
 const hash=new URLSearchParams(location.hash.slice(1)),session='pickraft-review-link'
 let key=hash.get('key')||sessionStorage.getItem(session)||''
 const requested=hash.get('scene')
@@ -44,7 +44,7 @@ function toast(text){
 }
 async function api(path,body,secret=key){
  const form=body instanceof FormData
- const r=await fetch(base+path,{method:body?'POST':'GET',headers:{Authorization:'Bearer '+secret,...(body&&!form?{'Content-Type':'application/json'}:{})},body:form?body:JSON.stringify(body),cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(15000)})
+ const r=await fetch(base+path,{method:body?'POST':'GET',headers:{Authorization:'Bearer '+secret,...(body&&!form?{'Content-Type':'application/json'}:{})},body:!body?undefined:form?body:JSON.stringify(body),cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(15000)})
  if(!r.ok){const message=(await r.json().catch(()=>null))?.error||'服务暂时不可用';throw Object.assign(new Error(message),{status:r.status})}
  return path.startsWith('files/')?r.blob():r.json()
 }
@@ -57,10 +57,11 @@ function resolveImages(root=document){
 }
 function image(s){return s.extra?'data-src="'+esc(s.file)+'"':'src="'+publicImage(s)+'"'}
 function closeMenu(){$('backdrop').hidden=true;document.body.classList.remove('open')}
-function openMenu(){$('backdrop').hidden=false;document.body.classList.add('open');$('search').focus()}
+function openMenu(){$('backdrop').hidden=false;document.body.classList.add('open');if(innerWidth>760)$('search').focus()}
 function choose(id,pin=null){
  if(!all().some(c=>c.id===id))return
  current=id;focus=pin;scale=1;closeMenu();render()
+ if(!selected().extra)history.replaceState(null,'',location.pathname+'?scene='+encodeURIComponent(current))
  $('stage').scrollTo(0,0);$('thread').scrollTop=0
  if(pin)$('issue-'+pin)?.scrollIntoView({block:'nearest'})
 }
@@ -74,11 +75,10 @@ async function refresh(silent=false){
  try{
   const response=await api('board')
   if(count!==sequence)return
-  if(silent&&!invalid&&JSON.stringify(board)===JSON.stringify(response))return
+  if(silent&&($('modal').open||document.activeElement?.matches('input,textarea')||(!invalid&&JSON.stringify(board)===JSON.stringify(response))))return
   invalid=false;board=response;sessionStorage.setItem(session,key)
   if(!selected())current=model[0]?.id
-  if(!silent||(!document.activeElement?.matches('input,textarea')&&!$('modal').open))render()
-  else {tree();tabs()}
+  render()
  }catch(e){
   if(count!==sequence)return
   if(e.status===401){sessionStorage.removeItem(session);key='';board={issues:[],history:[],checks:[],extra:[]};render()}

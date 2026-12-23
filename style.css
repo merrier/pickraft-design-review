@@ -86,4 +86,4 @@ nav button{font-size:.92rem}main{display:block;height:auto}.toolbar{min-height:3
 #stage{height:58dvh;padding:1rem}.tools #fit{font-size:.81rem}#thread{border-left:0;border-top:1px solid var(--line);overflow:visible;padding:1rem 1.25rem 3rem}
 #strip{padding:.45rem}.variant img{width:1.35rem;height:2.8rem}.variant{font-size:.85rem;min-width:6rem}
 #stats{padding-top:env(safe-area-inset-top)}dialog{padding:1.1rem}.pair{gap:.5rem}}
-@media(max-width:430px){.actions #guide{display:none}.brand{gap:.32rem}.brand span{margin:0 .14rem}.actions button{font-size:.82rem}#crumb strong{max-width:6.9rem;text-overflow:ellipsis;overflow:hidden}.toolbar{gap:.15rem}#zoom .divider{margin:0 .2rem}#stage{height:55dvh}}
+@media(max-width:430px){.actions #guide{display:none}.brand{gap:.32rem}.brand span{margin:0 .14rem}.actions button{font-size:.82rem}#crumb span:last-child,#crumb strong+svg{display:none}#crumb strong{max-width:9rem;text-overflow:ellipsis;overflow:hidden}.toolbar{gap:.15rem}#zoom .divider{margin:0 .2rem}#stage{height:55dvh}}
